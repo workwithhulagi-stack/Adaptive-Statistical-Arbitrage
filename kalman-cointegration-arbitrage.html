@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kalman-Adaptive Cointegration Arbitrage</title>
+<meta name="claude:search" content="Research dashboard for an out-of-sample pairs-trading strategy: Engle-Granger style cointegration tests with Monte Carlo p-values, Bonferroni option, half-life filter, Kalman-filtered hedge ratios, rolling z-score signals, stop-loss and transaction costs. Shows equity curves, spread z-score, hedge ratio and test statistic charts. Simulated data or user CSV.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0f1e;--panel:#121a2e;--line:#2a3a5c;--text:#f4f7fc;--dim:#a6b3cc;
+--gold:#ffc83d;--sky:#3da5ff;--mint:#2de3a0;--coral:#ff6b6b;--violet:#9b7bff;--teal:#19d3da;--rose:#ff5fbf;--lime:#b6ee3a;
+color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+td,th,input,select,.mono{font-family:"Martian Mono",ui-monospace,Menlo,Consolas,monospace}
+[hidden]{display:none!important}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.brand{font-weight:600;font-size:17px;letter-spacing:-.01em}
+.fine{color:var(--dim);font-size:13px}
+.cmd{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 12px;flex:1 1 220px;max-width:340px}
+.cmd span{color:var(--dim)}
+.cmd input{border:0;background:transparent;width:100%;padding:8px 0;font-size:13px;color:var(--text)}
+.clock{margin-left:auto;color:var(--dim);font-size:13px}
+nav{display:flex;gap:26px;padding:0 18px;border-bottom:1px solid var(--line)}
+nav button{background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);padding:12px 0;font:inherit;font-weight:600;cursor:pointer}
+nav button small{font:11px "Martian Mono",monospace;margin-left:8px;opacity:.7}
+nav button[aria-selected=true]{color:var(--text);border-bottom-color:var(--text)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);font-size:13px}
+button.go{font:inherit;font-weight:600;cursor:pointer;background:var(--text);color:var(--bg);border:1px solid var(--text);border-radius:999px;padding:7px 18px}
+button.ghost{background:transparent;color:var(--text);border-color:var(--dim)}
+input,select{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:13px}
+input{width:7.5em;text-align:right}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.tab{display:none}
+.tab.on{display:grid;grid-template-columns:270px minmax(0,1fr);gap:26px;padding:20px 18px 28px;align-items:start}
+.side{border-right:1px solid var(--line);padding-right:22px}
+.ctl{display:grid;gap:12px}
+.ctl label{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--dim);font-size:13px}
+h2{margin:0 0 8px;font-size:15px;font-weight:600}
+.main h2:not(:first-child){margin-top:26px}
+canvas{width:100%;display:block;touch-action:pan-y}
+.hero{height:360px}.mid{height:210px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:13px}
+.leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.read{min-height:1.7em;margin-top:6px;font:12px "Martian Mono",monospace;color:var(--dim)}
+.read span{margin-right:10px;white-space:nowrap}
+.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:460px}
+th{color:var(--dim);font-weight:400;font-size:12px;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;font-size:13px}
+th:first-child,td:first-child{text-align:left}
+td:first-child{font-family:"Instrument Sans",system-ui,sans-serif;font-size:14px}
+td.best{font-weight:500;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px}
+@media (max-width:860px){.tab.on{grid-template-columns:1fr;gap:20px}.side{border-right:0;border-bottom:1px solid var(--line);padding:0 0 18px}.two{grid-template-columns:1fr}.hero{height:280px}}
+
+.intro{padding:22px 18px 6px;max-width:820px}
+.intro h1{margin:0 0 4px;font-size:20px;line-height:1.25;letter-spacing:-.01em}
+.intro p{margin:0 0 8px}
+.gloss dt{font-weight:600}.tab.on{display:grid}
+
+.heats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.hl{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px}
+.hl i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.hl .sub{margin-left:auto;font:12px "Martian Mono",monospace;font-weight:400;color:var(--dim)}
+.heat{height:200px;border:1px solid var(--line)}
+.fr{height:380px}
+.main h2+.two{margin-top:0}.main .two{margin-top:26px}
+
+.heats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.hl{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px}
+.hl i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.hl .sub{margin-left:auto;font:12px "Martian Mono",monospace;font-weight:400;color:var(--dim)}
+.heat{height:200px;border:1px solid var(--line)}
+.fr{height:380px}
+.main h2+.two{margin-top:0}.main .two{margin-top:26px}
+
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+.mid{height:260px}
+</style>
+</head>
+<body>
+<header class="top"><span class="brand">Kalman-adaptive cointegration arbitrage</span><span class="fine" id="hSrc">Simulated data</span><span class="clock" id="clock"></span></header>
+<section class="intro"><h1>Out-of-sample pairs trading with Kalman-filtered hedge ratios</h1><p class="fine">Formation and trading periods are separate. Cointegration p-values come from Monte Carlo simulation.</p></section>
+<div class="bar"><button class="go ghost" id="csvBtn">Load CSV</button><button class="go ghost" id="csvClr" hidden>Use simulated</button><input type="file" id="csv" accept=".csv,text/csv" hidden aria-label="Choose a CSV file"><span id="dMsg">Using simulated data</span><span class="fine">CSV: date index (ascending), one price column per asset (max 40), at least 500 rows.</span></div>
+<main>
+<div class="tab on" id="t1">
+  <div class="side">
+    <h2>Parameters</h2>
+    <div class="ctl">
+      <label>Seed<input id="sSeed" type="number" value="6"></label>
+      <label>Formation share (%)<input id="sShare" type="number" value="60"></label>
+      <label>Selection rule<select id="sRule"><option value="nom">p &le; 0.05</option><option value="bonf">Bonferroni</option></select></label>
+      <label>Pairs traded (max)<input id="sK" type="number" value="5"></label>
+      <label>Max half-life (days)<input id="sHL" type="number" value="60"></label>
+      <label>Entry z<input id="sIn" type="number" step="0.1" value="2"></label>
+      <label>Exit z<input id="sOut" type="number" step="0.1" value="0.5"></label>
+      <label>Cost (bps, per leg)<input id="sCost" type="number" value="10"></label>
+      <label>Kalman delta<input id="sDelta" type="number" step="any" value="0.00001"></label>
+      <button class="go" id="sGo">Run</button><span class="fine" id="sMsg"></span>
+    </div>
+  </div>
+  <div class="main">
+    <h2 id="sH2">Equity of the selected-pairs portfolio, trading period</h2>
+    <canvas id="sE" class="hero" data-yt="Growth of 1" role="img" aria-label="Equity of selected pairs portfolio, gross and net"></canvas>
+    <div class="leg"><span><i style="background:var(--lime)"></i>Gross</span><span><i style="background:var(--sky)"></i>Net of costs</span></div>
+    <div class="read" id="eRead">Hover the chart for date and values.</div>
+    <h2>Selected pairs, trading-period results</h2>
+    <div class="sc"><table id="sTbl"></table></div>
+    <div class="two">
+      <div><h2>Spread z-score</h2><label class="fine">Pair <select id="sPair" aria-label="Pair"></select></label><canvas id="sZ" class="mid" data-yt="z-score" role="img" aria-label="Spread z-score of selected pair"></canvas><div class="read" id="zRead"></div></div>
+      <div><h2>Hedge ratio, Kalman vs formation OLS</h2><canvas id="sB" class="mid" data-yt="Hedge ratio" role="img" aria-label="Kalman and static hedge ratio"></canvas><div class="leg"><span><i style="background:var(--teal)"></i>Kalman</span><span><i style="background:var(--rose)"></i>Formation OLS</span></div><div class="read" id="bRead"></div></div>
+    </div>
+    <div class="two">
+      <div><h2>Cointegration test, simulated null</h2><canvas id="sH" class="mid" role="img" aria-label="Distribution of test statistic under no cointegration with selected pairs marked"></canvas><div class="leg" id="sLeg"></div></div>
+      <div><h2>Sorted p-values vs thresholds</h2><canvas id="sP" class="mid" data-yt="log10 p-value" role="img" aria-label="Sorted p-values with nominal and Bonferroni thresholds"></canvas><p class="fine">Horizontal axis: pairs ranked by p-value. Dashed lines: 5% and the active selection threshold.</p></div>
+    </div>
+    <h2>Top 15 candidate pairs, formation period</h2>
+    <div class="sc"><table id="sCand"></table></div>
+    <p class="fine" id="sNote"></p>
+  </div>
+</div>
+</main>
+<script>
+
+
+const $=id=>document.getElementById(id);
+function mk(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const gs=r=>Math.sqrt(-2*Math.log(r()||1e-12))*Math.cos(2*Math.PI*r());
+const sum=a=>a.reduce((x,y)=>x+y,0);
+
+function stats(r){
+  let c=1,pk=1,dd=0;const mean=sum(r)/r.length,sd=Math.sqrt(sum(r.map(x=>(x-mean)**2))/(r.length-1));
+  r.forEach(x=>{c*=1+x;pk=Math.max(pk,c);dd=Math.min(dd,c/pk-1)});
+  return{ann:Math.pow(c,252/r.length)-1,vol:sd*Math.sqrt(252),sharpe:mean/sd*Math.sqrt(252),dd};
+}
+function curve(r){let c=1;return r.map(x=>c*=1+x)}
+function ddCurve(r){let c=1,p=1;return r.map(x=>{c*=1+x;p=Math.max(p,c);return c/p-1})}
+
+function plot(cv,series,hl0=[],cur=-1,xl=null){
+  const hlL=hl0.map(q=>typeof q==='object'?q.l:null),hl=hl0.map(q=>typeof q==='object'?q.v:q);
+  cv._a=[series,hl0,xl];
+  const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;
+  const c=cv.getContext('2d');c.scale(dpr,dpr);
+  const css=getComputedStyle(document.documentElement),vals=series.flatMap(s=>s.d).concat(hl).filter(Number.isFinite);
+  let lo=Math.min(...vals),hi=Math.max(...vals);const p=(hi-lo)*.08||.1;lo-=p;hi+=p;
+  const bp=xl?24:8,tp=cv.dataset.yt?24:8,Y=v=>h-bp-(v-lo)/(hi-lo)*(h-bp-tp);
+  c.font='11px "Martian Mono",monospace';c.fillStyle=css.getPropertyValue('--dim').trim();c.strokeStyle=css.getPropertyValue('--line').trim();c.lineWidth=1;
+  const yl=[];for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=Y(v);c.beginPath();c.moveTo(0,yy);c.lineTo(w,yy);c.stroke();yl.push([v.toFixed(Math.abs(hi-lo)<5?2:1),yy])}
+  if(xl){const n=xl.length,lw=c.measureText(xl[0]).width;let m=5;
+    const pos=(q,mm)=>Math.min(w-lw/2-1,Math.max(lw/2+1,q/(mm-1)*(w-2)+1));
+    while(m>2){let ok=true;for(let q=1;q<m;q++)if(pos(q,m)-pos(q-1,m)<lw+12)ok=false;if(ok)break;m--}
+    c.fillStyle=css.getPropertyValue('--dim').trim();c.textAlign='center';
+    for(let q=0;q<m;q++)c.fillText(xl[Math.round(q/(m-1)*(n-1))],pos(q,m),h-6);c.textAlign='left'}
+  if(cv.dataset.yt){c.fillStyle=css.getPropertyValue('--text').trim();c.textAlign='right';c.fillText(cv.dataset.yt,w-4,12);c.textAlign='left'}
+  hl.forEach(v=>{c.setLineDash([5,4]);c.strokeStyle=css.getPropertyValue('--dim').trim();c.beginPath();c.moveTo(0,Y(v));c.lineTo(w,Y(v));c.stroke()});
+  c.setLineDash([]);
+  series.forEach(s=>{c.strokeStyle=css.getPropertyValue('--'+s.c).trim()||s.c;c.lineWidth=2;c.beginPath();let st=false;
+    s.d.forEach((v,i)=>{if(!Number.isFinite(v))return;const xx=i/(s.d.length-1)*(w-2)+1;st?c.lineTo(xx,Y(v)):c.moveTo(xx,Y(v));st=true});c.stroke()});
+  if(cur>=0){const xx=cur/(series[0].d.length-1)*(w-2)+1;c.strokeStyle=css.getPropertyValue('--dim').trim();c.setLineDash([]);c.lineWidth=1;c.beginPath();c.moveTo(xx,0);c.lineTo(xx,h);c.stroke()}
+  c.textAlign='left';c.font='11px "Martian Mono",monospace';hl.forEach((v,i)=>{if(!hlL[i])return;const tw=c.measureText(hlL[i]).width;c.fillStyle=css.getPropertyValue('--bg').trim();c.fillRect(w-tw-9,Y(v)-14,tw+7,15);c.fillStyle=css.getPropertyValue('--text').trim();c.fillText(hlL[i],w-tw-6,Y(v)-3)});yl.forEach(q=>{const tw=c.measureText(q[0]).width;c.fillStyle=css.getPropertyValue('--bg').trim();c.fillRect(1,q[1]-13,tw+6,14);c.fillStyle=css.getPropertyValue('--dim').trim();c.fillText(q[0],4,q[1]-2)});
+}
+const pct=v=>(v*100).toFixed(1)+'%',cls=v=>'';
+
+
+function setup(cv){
+  const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;
+  const c=cv.getContext('2d');c.scale(dpr,dpr);c.clearRect(0,0,w,h);
+  const css=getComputedStyle(document.documentElement);
+  return{c,w,h,v:k=>css.getPropertyValue('--'+k).trim()};
+}
+// ---------- CSV upload ----------
+let DATA=null;
+function parseCSV(txt,name){
+  const L=txt.trim().split(/\r?\n/).filter(l=>l.trim());
+  if(L.length<3)throw new Error('CSV needs a header row and data rows.');
+  const cols=L[0].split(',').map(s=>s.trim().replace(/^"|"$/g,'')).slice(1);
+  if(cols.length<2)throw new Error('Need a date column plus at least 2 price columns.');
+  const dates=[],P=[];
+  for(const l of L.slice(1)){const c=l.split(',');const d=new Date(c[0].replace(/"/g,'').trim());
+    if(isNaN(d))continue;dates.push(d);P.push(cols.map((_,i)=>{const v=parseFloat(c[i+1]);return v>0?v:NaN}))}
+  if(P.length<300)throw new Error('Found '+P.length+' rows with valid dates; need at least 300, with dates in the first column.');
+  for(let t=1;t<P.length;t++)for(let i=0;i<cols.length;i++)if(isNaN(P[t][i]))P[t][i]=P[t-1][i];
+  let s=0;while(s<P.length&&P[s].some(isNaN))s++;
+  if(P.length-s<300)throw new Error('Too many missing prices; need 300+ rows where every column has data.');
+  const Pc=P.slice(s),dc=dates.slice(s),R=[],month=[];
+  for(let t=1;t<Pc.length;t++){R.push(Pc[t].map((v,i)=>v/Pc[t-1][i]-1));month.push(dc[t].getUTCFullYear()*12+dc[t].getUTCMonth())}
+  return{name,cols,P:Pc,port:{R,month,dates:dc.slice(1).map(x=>x.toISOString().slice(0,10))},d0:dc[0],d1:dc[dc.length-1]};
+}
+
+
+
+const PC=['gold','sky','mint','coral','violet'];
+let RES=null;
+function simUniverse(seed,T,split){
+  const r=mk(seed),pre=['EN','FN','ST','UT'],L=[],names=[],grp=[],dates=[];
+  const d=new Date(Date.UTC(2016,0,4));
+  for(let t=0;t<T;t++){while(d.getUTCDay()===0||d.getUTCDay()===6)d.setUTCDate(d.getUTCDate()+1);dates.push(d.toISOString().slice(0,10));d.setUTCDate(d.getUTCDate()+1)}
+  pre.forEach((s,k)=>{
+    const tr=[];let lt=0;for(let t=0;t<T;t++){lt+=.0003+gs(r)*.02;tr.push(lt)}
+    for(let i=0;i<5;i++){
+      const b=.8+r()*.6,c=3+r()*2,hl=8+r()*18,phi=Math.exp(-Math.LN2/hl),rw=i>=3,brk=(k===1&&i===2);
+      let u=0;const col=[];
+      for(let t=0;t<T;t++){if(rw||(brk&&t>=split))u+=gs(r)*(brk?.02:.007);else u=phi*u+gs(r)*.007;col.push(c+b*tr[t]+u)}
+      L.push(col);names.push(s+(i+1));grp.push(k);
+    }});
+  return{L,names,grp,dates};
+}
+function eg(y,x){
+  const n=y.length;let mx=0,my=0;for(let t=0;t<n;t++){mx+=x[t];my+=y[t]}mx/=n;my/=n;
+  let sxy=0,sxx=0;for(let t=0;t<n;t++){sxy+=(x[t]-mx)*(y[t]-my);sxx+=(x[t]-mx)*(x[t]-mx)}
+  const b=sxy/sxx,a=my-b*mx,e=new Float64Array(n);for(let t=0;t<n;t++)e[t]=y[t]-a-b*x[t];
+  return{a,b,e};
+}
+function dfs(e){
+  const n=e.length;let sxy=0,sxx=0;for(let t=1;t<n;t++){const q=e[t-1];sxy+=q*(e[t]-q);sxx+=q*q}
+  const g=sxy/sxx;let rss=0;for(let t=1;t<n;t++){const q=e[t-1],rr=e[t]-q-g*q;rss+=rr*rr}
+  return{g,stat:g/Math.sqrt(rss/(n-2)/sxx)};
+}
+const halfLife=g=>{const ph=1+g;return ph>0&&ph<1?-Math.LN2/Math.log(ph):Infinity};
+function nullDist(n,N,seed,rho=0){
+  const r=mk(seed),out=new Float64Array(N),x=new Float64Array(n),y=new Float64Array(n),q=Math.sqrt(1-rho*rho);
+  for(let k=0;k<N;k++){let a=0,b=0;for(let t=0;t<n;t++){const g=gs(r);a+=g;b+=rho*g+q*gs(r);x[t]=a;y[t]=b}out[k]=dfs(eg(y,x).e).stat}
+  return out.sort();
+}
+const NC={},RB=[0,.3,.6,.8,.9,.95];
+const getNull=(n,N,rb,seed)=>NC[n+'_'+N+'_'+rb]||(NC[n+'_'+N+'_'+rb]=nullDist(n,N,seed+Math.round(rb*100),rb));
+function dcorr(y,x){let sa=0,sb=0,sab=0,saa=0,sbb=0;const n=y.length-1;for(let t=1;t<=n;t++){const a=y[t]-y[t-1],b=x[t]-x[t-1];sa+=a;sb+=b;sab+=a*b;saa+=a*a;sbb+=b*b}const ma=sa/n,mb=sb/n;return(sab/n-ma*mb)/Math.sqrt((saa/n-ma*ma)*(sbb/n-mb*mb))}
+const rbin=r=>{const v=Math.abs(r);return RB.reduce((b,q)=>Math.abs(q-v)<Math.abs(b-v)?q:b,0)};
+function pval(nd,s){let lo=0,hi=nd.length;while(lo<hi){const m=(lo+hi)>>1;if(nd[m]<=s)lo=m+1;else hi=m}return(lo+1)/(nd.length+1)}
+function kalman(y,x,delta,obs=1e-3){
+  const n=y.length;let th=[0,0],P=[[0,0],[0,0]];const vw=delta/(1-delta);
+  const beta=[],spread=[];
+  for(let t=0;t<n;t++){
+    const R=[[P[0][0]+vw,P[0][1]],[P[1][0],P[1][1]+vw]],H=[x[t],1];
+    const RH=[R[0][0]*H[0]+R[0][1]*H[1],R[1][0]*H[0]+R[1][1]*H[1]],Q=H[0]*RH[0]+H[1]*RH[1]+obs;
+    const e=y[t]-(th[0]*H[0]+th[1]*H[1]),K=[RH[0]/Q,RH[1]/Q];
+    th=[th[0]+K[0]*e,th[1]+K[1]*e];
+    P=[[R[0][0]-K[0]*RH[0],R[0][1]-K[0]*RH[1]],[R[1][0]-K[1]*RH[0],R[1][1]-K[1]*RH[1]]];
+    beta.push(th[0]);spread.push(e);
+  }
+  return{beta,spread};
+}
+
+function trade(Y,X,split,delta,entry,exit,cost){
+  const T=Y.length,W=60,WARM=120,STOP=4,{beta,spread}=kalman(Y,X,delta),z=new Array(T).fill(NaN);
+  for(let t=W;t<T;t++){let m=0;for(let k=t-W+1;k<=t;k++)m+=spread[k];m/=W;let v=0;for(let k=t-W+1;k<=t;k++)v+=(spread[k]-m)**2;z[t]=spread[t]/Math.sqrt(v/(W-1))}
+  const pos=new Array(T).fill(0);
+  for(let t=1;t<T;t++){const p=pos[t-1];
+    if(t<Math.max(WARM,split)||isNaN(z[t]))pos[t]=0;
+    else if(p===0)pos[t]=z[t]<-entry?1:z[t]>entry?-1:0;
+    else if(Math.abs(z[t])<exit||Math.abs(z[t])>STOP)pos[t]=0;
+    else pos[t]=p}
+  const g=[],n=[];let trades=0;
+  for(let t=split+1;t<T;t++){const gr=pos[t-1]*((Y[t]-Y[t-1])-beta[t-1]*(X[t]-X[t-1])),ch=Math.abs(pos[t]-pos[t-1]);
+    if(ch>0&&pos[t]!==0)trades++;g.push(gr);n.push(gr-ch*(1+Math.abs(beta[t-1]))*cost)}
+  return{g,n,trades,z:z.slice(split+1),beta:beta.slice(split+1)};
+}
+function analyze(U,o){
+  const N=U.L.length,T=U.L[0].length,split=Math.floor(T*o.share),cands=[];
+  for(let a=0;a<N;a++)for(let b=a+1;b<N;b++){
+    if(U.grp&&U.grp[a]!==U.grp[b])continue;
+    const ya=U.L[a].slice(0,split),xb=U.L[b].slice(0,split),f=eg(ya,xb),d=dfs(f.e);
+    cands.push({a,b,name:U.names[a]+'/'+U.names[b],beta:f.b,stat:d.stat,hl:halfLife(d.g),rb:rbin(dcorr(ya,xb))});
+  }
+  const thr=o.rule==='bonf'?0.05/cands.length:0.05,Ns=Math.min(20000,Math.max(4000,Math.ceil(10/thr)));
+  cands.forEach(c=>c.p=pval(getNull(split,Ns,c.rb,11),c.stat));
+  cands.sort((p,q)=>p.p-q.p||p.stat-q.stat);
+  const nf=getNull(split,Ns,cands[0].rb,11);
+  const sel=cands.filter(c=>c.p<=thr&&c.hl>=3&&c.hl<=o.maxHL).slice(0,o.K);
+  sel.forEach((c,i)=>{
+    const Y=U.L[c.a],X=U.L[c.b],r=trade(Y,X,split,o.delta,o.entry,o.exit,o.cost);
+    const yt=Y.slice(split),xt=X.slice(split),ot=dfs(eg(yt,xt).e);
+    Object.assign(c,{r,pOOS:pval(getNull(T-split,Ns,rbin(dcorr(yt,xt)),12),ot.stat),color:PC[i],net:stats(r.n),gross:stats(r.g)});
+  });
+  const m=sel.length?sel[0].r.n.length:0;
+  const avg=k=>Array.from({length:m},(_,t)=>sum(sel.map(c=>c.r[k][t]))/sel.length);
+  return{cands,sel,thr,Ns,split,T,nf,rbShow:cands[0].rb,tested:cands.length,port:sel.length?{g:avg('g'),n:avg('n')}:null,dates:U.dates};
+}
+function hist(cv,nd,marks,crit){
+  const {c,w,h,v}=setup(cv),L=48,B=44,T=10,R=12,bins=40;
+  const lo=Math.min(nd[0],...marks.map(m=>m.x))-.3,hi=Math.max(nd[nd.length-1],crit)+.3,bw=(hi-lo)/bins,cnt=Array(bins).fill(0);
+  nd.forEach(s=>cnt[Math.min(bins-1,Math.floor((s-lo)/bw))]++);const mx=Math.max(...cnt)/nd.length;
+  const X=s=>L+(s-lo)/(hi-lo)*(w-L-R),Y=q=>h-B-q/mx*(h-B-T);
+  c.font='11px "Martian Mono",monospace';c.fillStyle=v('dim');c.strokeStyle=v('line');c.lineWidth=1;
+  for(let i=0;i<=4;i++){const s=lo+(hi-lo)*i/4;c.beginPath();c.moveTo(X(s),T);c.lineTo(X(s),h-B);c.stroke();c.textAlign='center';c.fillText(s.toFixed(1),X(s),h-B+16)}
+  c.fillStyle=v('dim');cnt.forEach((k,i)=>{const q=k/nd.length;c.fillRect(X(lo+i*bw)+1,Y(q),Math.max(1,(w-L-R)/bins-2),h-B-Y(q))});
+  c.fillStyle=v('text');c.textAlign='center';c.fillText('Dickey-Fuller statistic of the spread',(L+w-R)/2,h-6);
+  c.save();c.translate(12,(T+h-B)/2);c.rotate(-Math.PI/2);c.fillText('Share of simulated pairs',0,0);c.restore();
+  c.lineWidth=2;marks.forEach(m=>{c.strokeStyle=v(m.c);c.beginPath();c.moveTo(X(m.x),T);c.lineTo(X(m.x),h-B);c.stroke()});
+  c.strokeStyle=v('text');c.setLineDash([5,4]);c.lineWidth=1.5;c.beginPath();c.moveTo(X(crit),T);c.lineTo(X(crit),h-B);c.stroke();c.setLineDash([]);c.textAlign='left';
+}
+
+function msg(t){$('sMsg').textContent=t}
+const fp=p=>p<1e-3?p.toExponential(1):p.toFixed(3);
+function draw(){
+  const R=RES;if(!R)return;
+  const k0=+$('sPair').value||0,c=R.sel[k0],ent=+$('sIn').value,xl=R.dates.slice(R.split+1);
+  plot($('sE'),[{d:curve(R.port.g),c:'lime',n:'Gross'},{d:curve(R.port.n),c:'sky',n:'Net'}],[{v:1,l:'Start 1.00'}],-1,xl);
+  plot($('sZ'),[{d:c.r.z,c:c.color,n:'z'}],[{v:ent,l:'+'+ent+' entry'},{v:-ent,l:'-'+ent+' entry'},{v:0,l:'0'}],-1,xl);
+  plot($('sB'),[{d:c.r.beta,c:'teal',n:'Kalman'},{d:c.r.beta.map(()=>c.beta),c:'rose',n:'Formation OLS'}],[],-1,xl);
+  const crit=R.nf[Math.floor(.05*R.nf.length)];
+  hist($('sH'),R.nf,R.sel.map(q=>({x:q.stat,c:q.color})),crit);
+  const sp=R.cands.map(q=>Math.log10(q.p));
+  plot($('sP'),[{d:sp,c:'violet',n:'log10 p'}],[{v:Math.log10(.05),l:R.thr<.05?'5%':'5% threshold'}].concat(R.thr<.05?[{v:Math.log10(R.thr),l:'Bonferroni threshold'}]:[]),-1,R.cands.map((_,i)=>String(i+1)));
+}
+function run(){
+  const share=Math.min(.9,Math.max(.3,(+$('sShare').value||60)/100)),o={share,rule:$('sRule').value,K:Math.max(1,+$('sK').value|0),maxHL:+$('sHL').value,entry:+$('sIn').value,exit:+$('sOut').value,cost:+$('sCost').value/1e4,delta:+$('sDelta').value};
+  let U;
+  if(DATA){if(DATA.cols.length>40){msg('Use at most 40 price columns.');return}
+    U={L:DATA.cols.map((_,j)=>DATA.P.map(r=>Math.log(r[j]))),names:DATA.cols,grp:null,dates:[DATA.d0.toISOString().slice(0,10)].concat(DATA.port.dates)}}
+  else U=simUniverse(+$('sSeed').value,2000,Math.floor(2000*share));
+  const T=U.L[0].length,split=Math.floor(T*share);
+  if(split<250||T-split<250){msg('Need at least 250 days in both periods.');return}
+  msg('running...');
+  setTimeout(()=>{
+    const R=analyze(U,o);RES=R;
+    const nm=DATA?DATA.name:'simulated universe';
+    $('sH2').textContent='Equity of the selected-pairs portfolio, trading period ('+nm+')';
+    $('sNote').textContent='Formation: '+U.dates[0]+' to '+U.dates[R.split-1]+' ('+R.split+' days). Trading: '+U.dates[R.split]+' to '+U.dates[R.T-1]+'. '+R.tested+' pairs tested; selection threshold p <= '+R.thr.toFixed(5)+' ('+(o.rule==='bonf'?'Bonferroni':'nominal 5%')+'). P-values: Monte Carlo, '+R.Ns+' simulated pairs of random walks of the same length, with innovation correlation matched to each pair (bins 0 to 0.95), Dickey-Fuller statistic on the OLS spread (no lags). Hedge ratio: Kalman filter, delta = '+o.delta+'. Spread z-score: rolling 60-day. Costs: '+(o.cost*1e4)+' bps per unit of turnover, both legs.'+(R.thr<1/(R.Ns+1)?' Threshold is below Monte Carlo resolution, so no pair can pass.':'');
+    let ch='<tr><th>Pair</th><th>Hedge ratio</th><th>Half-life (days)</th><th>DF statistic</th><th>p, formation</th><th>Selected</th></tr>';
+    R.cands.slice(0,15).forEach(q=>{ch+='<tr><td>'+q.name+'</td><td>'+q.beta.toFixed(2)+'</td><td>'+(isFinite(q.hl)?q.hl.toFixed(1):'-')+'</td><td>'+q.stat.toFixed(2)+'</td><td>'+fp(q.p)+'</td><td>'+(R.sel.includes(q)?'Yes':'No')+'</td></tr>'});
+    $('sCand').innerHTML=ch;
+    if(!R.sel.length){$('sTbl').innerHTML='<tr><th>No pair passed the selection rule.</th></tr>';$('sPair').innerHTML='';RES=null;msg('no pairs selected');return}
+    let t='<tr><th>Pair</th><th>Hedge ratio</th><th>Half-life (days)</th><th>p, formation</th><th>p, trading</th><th>Net return (ann.)</th><th>Net Sharpe</th><th>Net max DD</th><th>Trades</th></tr>';
+    R.sel.forEach(q=>{t+='<tr><td><span class="dot" style="background:var(--'+q.color+')"></span>'+q.name+'</td><td>'+q.beta.toFixed(2)+'</td><td>'+q.hl.toFixed(1)+'</td><td>'+fp(q.p)+'</td><td>'+fp(q.pOOS)+'</td><td>'+pct(q.net.ann)+'</td><td>'+(isFinite(q.net.sharpe)?q.net.sharpe.toFixed(2):'-')+'</td><td>'+pct(q.net.dd)+'</td><td>'+q.r.trades+'</td></tr>'});
+    const pn=stats(R.port.n),pg=stats(R.port.g);
+    t+='<tr><td>Portfolio, net</td><td></td><td></td><td></td><td></td><td>'+pct(pn.ann)+'</td><td>'+pn.sharpe.toFixed(2)+'</td><td>'+pct(pn.dd)+'</td><td></td></tr><tr><td>Portfolio, gross</td><td></td><td></td><td></td><td></td><td>'+pct(pg.ann)+'</td><td>'+pg.sharpe.toFixed(2)+'</td><td>'+pct(pg.dd)+'</td><td></td></tr>';
+    $('sTbl').innerHTML=t;
+    $('sPair').innerHTML=R.sel.map((q,i)=>'<option value="'+i+'">'+q.name+'</option>').join('');
+    $('sLeg').innerHTML=R.sel.map(q=>'<span><i style="background:var(--'+q.color+')"></i>'+q.name+'</span>').join('')+'<span>Dashed line: 5% critical value. Null shown: innovation correlation about '+R.rbShow+'</span>';
+    draw();msg('done');
+  },20);
+}
+function setSource(){
+  const d=DATA;$('hSrc').textContent=d?'Your CSV data':'Simulated data';
+  $('dMsg').textContent=d?'Loaded '+d.name+': '+d.cols.length+' assets, '+d.P.length+' days ('+d.d0.toISOString().slice(0,10)+' to '+d.d1.toISOString().slice(0,10)+')':'Using simulated data';
+  $('csvClr').hidden=!d;run();
+}
+$('csvBtn').onclick=()=>$('csv').click();
+$('csvClr').onclick=()=>{DATA=null;setSource()};
+$('csv').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{try{DATA=parseCSV(String(rd.result),f.name);setSource()}catch(err){$('dMsg').textContent='Could not load '+f.name+': '+err.message}};
+  rd.readAsText(f);e.target.value=''};
+function hov(cv,rd){
+  cv.addEventListener('pointermove',e=>{const a=cv._a;if(!a)return;const bx=cv.getBoundingClientRect(),n=a[0][0].d.length,i=Math.max(0,Math.min(n-1,Math.round((e.clientX-bx.left)/bx.width*(n-1))));
+    plot(cv,a[0],a[1],i,a[2]);rd.innerHTML=(a[2]?a[2][i]:'Day '+i)+' '+a[0].map(s=>'<span style="color:var(--'+s.c+')">'+s.n+' '+(Number.isFinite(s.d[i])?s.d[i].toFixed(3):'-')+'</span>').join('')});
+  cv.addEventListener('pointerleave',()=>{if(cv._a){plot(cv,cv._a[0],cv._a[1],-1,cv._a[2]);rd.textContent='Hover the chart for date and values.'}});
+}
+hov($('sE'),$('eRead'));hov($('sZ'),$('zRead'));hov($('sB'),$('bRead'));
+$('sGo').onclick=run;$('sPair').onchange=draw;
+addEventListener('resize',draw);
+setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString('en-GB'),1000);
+run();
+
+</script>
+</body>
+</html>
